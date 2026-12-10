@@ -224,11 +224,20 @@ load_NCRMP_benthic_cover_data <- function(project = "NULL", region) {
         dplyr::mutate(MAPGRID_NR = paste("FGB", MAPGRID_NR, sep = "")),
       FGBNMS_2024_benthic_cover %>%
         dplyr::mutate(MAPGRID_NR = as.factor(MAPGRID_NR)) %>%
+        dplyr::mutate(MAPGRID_NR = paste("FGB", MAPGRID_NR, sep = "")),
+      FGBNMS_2026_benthic_cover %>%
+        dplyr::mutate(MAPGRID_NR = as.factor(MAPGRID_NR)) %>%
         dplyr::mutate(MAPGRID_NR = paste("FGB", MAPGRID_NR, sep = ""))
     )
 
     dat <- dplyr::bind_rows(datasets) %>%
       dplyr::mutate(ANALYSIS_STRATUM = "FGBNMS")
+
+    dat <- dplyr::bind_rows(datasets) %>%
+      dplyr::mutate(
+        STRAT = "FGBNMS",
+        ANALYSIS_STRATUM = "FGBNMS"
+      )
   } # end FGB
 
   #### Export ####

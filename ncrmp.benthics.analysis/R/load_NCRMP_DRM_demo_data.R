@@ -395,7 +395,8 @@ load_NCRMP_DRM_demo_data <- function(project = "NULL", region, species_filter = 
       FGBNMS_2015_coral_demographics,
       FGBNMS_2018_coral_demographics %>% dplyr::mutate(MAPGRID_NR = as.factor(MAPGRID_NR)),
       FGBNMS_2022_coral_demographics %>% dplyr::mutate(MAPGRID_NR = as.factor(MAPGRID_NR)),
-      FGBNMS_2024_coral_demographics %>% dplyr::mutate(MAPGRID_NR = as.factor(MAPGRID_NR))
+      FGBNMS_2024_coral_demographics %>% dplyr::mutate(MAPGRID_NR = as.factor(MAPGRID_NR)),
+      FGBNMS_2026_coral_demographics %>% dplyr::mutate(MAPGRID_NR = as.factor(MAPGRID_NR))
 
     )
 

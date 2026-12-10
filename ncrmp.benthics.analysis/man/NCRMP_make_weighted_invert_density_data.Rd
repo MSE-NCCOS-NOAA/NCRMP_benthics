@@ -7,22 +7,30 @@
 NCRMP_make_weighted_invert_density_data(inputdata, region, project = "NULL")
 }
 \arguments{
-\item{inputdata}{A dataframe of site level invertebrate density.}
+\item{inputdata}{A dataframe of site-level invertebrate density containing
+Diadema_dens, Lobster_dens, and Conch_dens.}
 
-\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK",
+"Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 
 \item{project}{A string indicating the project: "NCRMP" or "MIR". Default is NCRMP.}
 }
 \value{
 A list of dataframes, including a dataframe of strata means of invertebrate
-and a dataframe of weighted regional estimates of invertebrate density, for specified region.
+density and a dataframe of weighted regional estimates of invertebrate density.
+Unprefixed metrics refer to Diadema; lobster and conch metrics are prefixed.
 }
 \description{
 Calculates weighted invertebrate density data collected by benthic assessment.
 NCRMP utilizes a stratified random sampling design.
-Regional estimates of invertebrate density are weighted by the
+Regional estimates are weighted by the
 number of grid cells of a stratum in the sample frame.
-Function produces strata means, weighted strata means,
-and weighted regional estimates for invertebrate data.
-SUpport function called by [NCRMP_calculate_invert_density()].
+Function produces strata means and weighted regional estimates
+for Diadema, lobster, and conch.
+}
+\details{
+Variance of the stratum mean is calculated with a finite population correction:
+(1 - n / NTOT) * svar / n
+
+This is a one-stage stratified estimator applied to site-level densities.
 }

@@ -454,22 +454,33 @@ load_NTOT <- function(region, inputdata, project){
   }
 
   #### FGB ####
-  if(region == "FGB"){
+  if (region == "FGB") {
 
-    FGB_data_clean <- function(data, year){
-      data <- data %>%
-        dplyr::mutate(ANALYSIS_STRATUM = "FGBNMS",
-                      PROT = NA_character_,
-                      YEAR = year) %>%
-        dplyr::group_by(REGION, YEAR, ANALYSIS_STRATUM, DEPTH_STRAT, PROT) %>%
-        dplyr::summarise(NTOT = sum(NTOT),
-                         ngrtot = sum(NTOT)) %>%
-        dplyr::ungroup()
+    FGB_data_clean <- function(data, year) {
+      data %>%
+        dplyr::mutate(
+          REGION = "FGB",
+          STRAT = "FGBNMS",
+          ANALYSIS_STRATUM = "FGBNMS",
+          PROT = NA_character_,
+          YEAR = year
+        ) %>%
+        dplyr::group_by(
+          REGION, YEAR, ANALYSIS_STRATUM, STRAT, DEPTH_STRAT, PROT
+        ) %>%
+        dplyr::summarise(
+          NTOT = sum(NTOT),
+          ngrtot = sum(NTOT),
+          .groups = "drop"
+        )
     }
 
-    years <- c(2013, 2015, 2018, 2022, 2024)
+    years <- c(2013, 2015, 2018, 2022, 2024, 2026)
 
-    ntot <- purrr::map_dfr(years, ~FGB_data_clean(FGBNMS_2024_NTOT, .x))
+    ntot <- purrr::map_dfr(
+      years,
+      ~FGB_data_clean(FGBNMS_2024_NTOT, .x)
+    )
   }
 
 

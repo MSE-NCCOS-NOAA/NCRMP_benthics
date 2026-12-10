@@ -39,16 +39,23 @@ export(load_NTOT_species)
 export(make_SCREAM_analysis_ready_data)
 export(make_cover_darwincore)
 export(make_demo_darwincore)
+export(make_ncrmp_size_frequency_figure)
+export(make_ncrmp_size_frequency_plots)
 export(make_size_bins)
+export(run_ncrmp_species_trend_tests)
 export(species_for_CV_and_occurrence)
-importFrom(data.table,"dcast")
-importFrom(dplyr,"case_when")
-importFrom(dplyr,"mutate")
-importFrom(dplyr,"n")
-importFrom(ggplot2,"ggplot")
+importFrom(data.table,dcast)
+importFrom(dplyr,
+  case_when,
+  mutate,
+  n
+)
+importFrom(ggplot2,ggplot)
 importFrom(magrittr,"%>%")
-importFrom(sp,"CRS")
-importFrom(sp,"coordinates")
-importFrom(sp,"over")
-importFrom(sp,"proj4string")
-importFrom(vegan,"diversity")
+importFrom(sp,
+  CRS,
+  coordinates,
+  over,
+  proj4string
+)
+importFrom(vegan,diversity)

@@ -7,7 +7,7 @@
 NCRMP_make_weighted_density_CV_data(region, sppdens, project = "NULL")
 }
 \arguments{
-\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 
 \item{sppdens}{A dataframe of coral density by species at each individual site in given region.}
 

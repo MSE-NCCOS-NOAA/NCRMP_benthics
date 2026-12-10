@@ -9,7 +9,7 @@ load_NCRMP_DRM_demo_data(project = "NULL", region, species_filter = "NULL")
 \arguments{
 \item{project}{A string indicating the project, NCRMP, NCRMP and DRM combined, or MIR. Default is NCRMP.}
 
-\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 
 \item{species_filter}{An optional string indicating the species to subset to, if desired. Format is the 7 digits species code (e.g. Acropora cervicornis would be ACR CERV).}
 }

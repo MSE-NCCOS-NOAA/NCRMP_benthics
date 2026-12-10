@@ -1,4 +1,3 @@
-
 ## Function to calculate colony density and cv by species
 
 # Purpose:
@@ -22,7 +21,7 @@
 #
 
 # NCRMP Caribbean Benthic analytics team: Groves, Viehman, Williams, Sturm
-# Last update: Jan 2025
+# Last update: Oct 2026
 
 
 ##############################################################################################################################
@@ -56,7 +55,7 @@ NCRMP_make_weighted_density_CV_data <- function(region, sppdens, project = "NULL
 
   ####Load NTOT####
   ntot <- load_NTOT(region = region, inputdata = sppdens, project = project)
-  
+
   #### Call Function to get Species ####
   coral_species <-  species_for_CV_and_occurrence(region)
 
@@ -78,12 +77,12 @@ NCRMP_make_weighted_density_CV_data <- function(region, sppdens, project = "NULL
 
 
   ####Make species density long format####
-    if (project == "NCRMP_DRM" || (project == "NCRMP" && region %in% c("SEFCRI", "Tortugas"))) {
-      species_dens_long <-  tidyr::gather(species_dens_wide, SPECIES_CD, dens, 12:ncol(species_dens_wide))
-    }
-  
-    else  {
-      species_dens_long <- tidyr::gather(species_dens_wide, SPECIES_CD, dens, 14:ncol(species_dens_wide))
+  if (project == "NCRMP_DRM" || (project == "NCRMP" && region %in% c("SEFCRI", "Tortugas"))) {
+    species_dens_long <-  tidyr::gather(species_dens_wide, SPECIES_CD, dens, 12:ncol(species_dens_wide))
+  }
+
+  else  {
+    species_dens_long <- tidyr::gather(species_dens_wide, SPECIES_CD, dens, 14:ncol(species_dens_wide))
   }
 
   ####strata means####
@@ -92,43 +91,52 @@ NCRMP_make_weighted_density_CV_data <- function(region, sppdens, project = "NULL
       ANALYSIS_STRATUM = if_else(
         REGION %in% c("STX", "STTSTJ", "PRICO", "FGB"),
         STRAT,
-        paste(STRAT, "/ PROT =", PROT, sep = " "),
-      )) %>%
-    dplyr::group_by(REGION, YEAR, SPECIES_CD, ANALYSIS_STRATUM) %>% # HABITAT was previously included here, which is WRONG for FL data...
-    # sample variance of density in stratum
-    dplyr::summarize(mean = mean(dens),
-                     svar = var(dens),
-                     N_DEMO_CELLS_SAMPLED = length(PRIMARY_SAMPLE_UNIT),
-                     .groups = "keep") %>%
-    # replace zeros with very small number
-    dplyr::mutate(svar=dplyr::case_when(svar==0 ~ 0.00000001, TRUE ~ svar)) %>%
-    #variance of mean density in stratum
-    dplyr::mutate(Var = svar/N_DEMO_CELLS_SAMPLED,
-                  # std dev of density in stratum
-                  std = sqrt(svar),
-                  #SE of the mean density in stratum
-                  SE = sqrt(Var),
-                  CV_perc = (SE/mean)*100,
-                  CV = (SE/mean))
+        paste(STRAT, "/ PROT =", PROT, sep = " ")
+      )
+    ) %>%
+    dplyr::group_by(REGION, YEAR, SPECIES_CD, ANALYSIS_STRATUM) %>%
+    dplyr::summarise(
+      mean = if (all(is.na(dens))) NA_real_ else mean(dens, na.rm = TRUE),
+      svar = if (sum(!is.na(dens)) >= 2) stats::var(dens, na.rm = TRUE) else NA_real_,
+      N_DEMO_CELLS_SAMPLED = sum(!is.na(dens)),
+      .groups = "drop"
+    ) %>%
+    dplyr::left_join(ntot, by = c("REGION", "YEAR", "ANALYSIS_STRATUM")) %>%
+    dplyr::mutate(
+      N_DEMO_CELLS_SAMPLED = tidyr::replace_na(N_DEMO_CELLS_SAMPLED, 0L),
+      FPC = dplyr::if_else(N_DEMO_CELLS_SAMPLED > 0, 1 - (N_DEMO_CELLS_SAMPLED / NTOT), NA_real_),
+      Var = dplyr::case_when(
+        N_DEMO_CELLS_SAMPLED > 0 & N_DEMO_CELLS_SAMPLED == NTOT ~ 0,
+        N_DEMO_CELLS_SAMPLED >= 2 ~ FPC * svar / N_DEMO_CELLS_SAMPLED,
+        TRUE ~ NA_real_
+      ),
+      std = sqrt(svar),
+      SE = sqrt(Var),
+      CV_perc = dplyr::if_else(!is.na(mean) & mean > 0, (SE / mean) * 100, NA_real_),
+      CV = dplyr::if_else(!is.na(mean) & mean > 0, (SE / mean), NA_real_)
+    )
 
-  
   ####Region/population means####
   region_means <- strata_means %>%
-    dplyr::left_join(ntot) %>%
-    dplyr::mutate(wh_mean = wh*mean,
-                  wh_var = wh^2*Var) %>%
+    dplyr::mutate(
+      wh_mean = wh * mean,
+      wh_var = wh^2 * Var
+    ) %>%
     dplyr::group_by(REGION, YEAR, SPECIES_CD) %>%
-    dplyr::summarize(avDen = sum(wh_mean),
-                     Var = sum(wh_var,
-                               na.rm = TRUE),
-                     SE = sqrt(Var),
-                     CV_perc = (SE/avDen)*100,
-                     CV = (SE/avDen),
-                     n_sites = sum(N_DEMO_CELLS_SAMPLED),
-                     .groups = "keep") %>%
-    dplyr::mutate(ANALYSIS_STRATUM = "ALL_STRAT",
-                  DEPTH_STRAT = "ALL_DEPTHS",
-                  HABITAT_CD = "ALL_HABS") %>%  #add svar variable
+    dplyr::summarise(
+      avDen = sum(wh_mean, na.rm = TRUE),
+      Var = sum(wh_var, na.rm = TRUE),
+      SE = sqrt(Var),
+      CV_perc = dplyr::if_else(!is.na(avDen) & avDen > 0, (SE / avDen) * 100, NA_real_),
+      CV = dplyr::if_else(!is.na(avDen) & avDen > 0, (SE / avDen), NA_real_),
+      n_sites = sum(N_DEMO_CELLS_SAMPLED, na.rm = TRUE),
+      .groups = "drop"
+    ) %>%
+    dplyr::mutate(
+      ANALYSIS_STRATUM = "ALL_STRAT",
+      DEPTH_STRAT = "ALL_DEPTHS",
+      HABITAT_CD = "ALL_HABS"
+    ) %>%
     dplyr::select(REGION, YEAR, ANALYSIS_STRATUM, SPECIES_CD, avDen, Var, SE, CV_perc, CV, n_sites, HABITAT_CD, DEPTH_STRAT)
 
 
@@ -163,7 +171,7 @@ NCRMP_make_weighted_density_CV_data <- function(region, sppdens, project = "NULL
   region_means <- region_means %>%
     dplyr::mutate(allocation_species = ifelse(SPECIES_CD %in% coral_species, "Y", "N"))
 
-####Export####
+  ####Export####
   return(region_means)
 }
 

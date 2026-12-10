@@ -3,9 +3,7 @@
 # Purpose:
 # create csv files with percent cover by site at the species and group levels
 
-
 ## Tag: data analysis
-
 
 # outputs created in this file --------------
 # Domain estimates
@@ -15,7 +13,6 @@
 # cover_group_key
 # Domain_check
 
-
 # CallS:
 # analysis ready data
 
@@ -24,7 +21,7 @@
 #
 
 # NCRMP Caribbean Benthic analytics team: Groves, Viehman, Williams
-# Last update: Jun 2025
+# Last update: Jul 2025 (Updated to include HYDROCORALS as distinct group)
 
 
 ##############################################################################################################################
@@ -141,10 +138,10 @@ NCRMP_calculate_cover <- function(region, project = "NCRMP"){
 
   site_keys <- c("REGION", "YEAR", "MONTH", "DAY", "SUB_REGION_NAME", "ADMIN", "PRIMARY_SAMPLE_UNIT", "LAT_DEGREES", "LON_DEGREES", "ANALYSIS_STRATUM", "STRAT", "HABITAT_CD", "PROT", "MIN_DEPTH", "MAX_DEPTH")
   percent_cover_species <- cvr_wide %>%
-      tidyr::pivot_longer(
-          cols = -c(all_of(site_keys)),
-          names_to = "COVER_CAT_NAME",
-          values_to = "Percent_Cvr") %>%
+    tidyr::pivot_longer(
+      cols = -c(all_of(site_keys)),
+      names_to = "COVER_CAT_NAME",
+      values_to = "Percent_Cvr") %>%
     dplyr::filter(COVER_CAT_NAME != '<NA>') %>%
     dplyr::left_join(.,ncrmp_frrp_sppcodes2 %>% dplyr::rename("COVER_CAT_NAME" = species_name),  by = "COVER_CAT_NAME")  %>%
     dplyr::select(REGION, YEAR, SUB_REGION_NAME, ADMIN,  PRIMARY_SAMPLE_UNIT, LAT_DEGREES, LON_DEGREES, MIN_DEPTH, MAX_DEPTH, ANALYSIS_STRATUM, STRAT,  HABITAT_CD, PROT, COVER_CAT_NAME, cover_group, Percent_Cvr)
@@ -162,7 +159,7 @@ NCRMP_calculate_cover <- function(region, project = "NCRMP"){
   ####  Reclassify all other certain cats to other or macroalgae   ####
   cover_species_site <- over_group_site_raw %>%
     dplyr::mutate(cover_group = dplyr::case_when(cover_group == "SUBSTRATE" ~ "OTHER",
-                                                 cover_group == "HYDROCORALS" ~ "OTHER",
+                                                 cover_group == "HYDROCORALS" ~ "HYDROCORALS", # Updated: Keep as distinct group
                                                  cover_group == "OTHER INVERTEBRATES" ~ "OTHER",
                                                  cover_group == "CYANOBACTERIA" ~ "OTHER",
                                                  cover_group == "SEAGRASSES" ~ "OTHER",
@@ -194,15 +191,16 @@ NCRMP_calculate_cover <- function(region, project = "NCRMP"){
 
 
   #### Add in cover groups that are missing from certain sites  ####
-  groupsOfInterest <- c("CCA", "HARD CORALS", "MACROALGAE", "OTHER", "SOFT CORALS", "SPONGES", "TURF ALGAE", "RAMICRUSTA SPP.")
+  # Updated: Included HYDROCORALS in groupsOfInterest
+  groupsOfInterest <- c("CCA", "HARD CORALS", "MACROALGAE", "OTHER", "SOFT CORALS", "SPONGES", "TURF ALGAE", "RAMICRUSTA SPP.", "HYDROCORALS")
 
   #### make unique sites df   ####
   if(project == "NCRMP" & region %in% c("FLK", "SEFCRI", "Tortugas")){
     allsites <- unique(cover_group_site_averaged[, c("YEAR", "REGION", "SUB_REGION_NAME", 'ADMIN', "PRIMARY_SAMPLE_UNIT", "MONTH", "DAY",
-                                "LAT_DEGREES", "LON_DEGREES", "ANALYSIS_STRATUM", "STRAT", "HABITAT_CD", "PROT")])
+                                                     "LAT_DEGREES", "LON_DEGREES", "ANALYSIS_STRATUM", "STRAT", "HABITAT_CD", "PROT")])
   } else{
     allsites <- unique(cover_group_site_averaged[, c("YEAR", "REGION", "SUB_REGION_NAME", 'ADMIN', "PRIMARY_SAMPLE_UNIT",
-                                "LAT_DEGREES", "LON_DEGREES", "ANALYSIS_STRATUM", "STRAT", "HABITAT_CD", "PROT")])
+                                                     "LAT_DEGREES", "LON_DEGREES", "ANALYSIS_STRATUM", "STRAT", "HABITAT_CD", "PROT")])
   }
 
   #### add missing groups to data   ####
@@ -251,5 +249,3 @@ NCRMP_calculate_cover <- function(region, project = "NCRMP"){
   )
   return(output)
 }
-
-

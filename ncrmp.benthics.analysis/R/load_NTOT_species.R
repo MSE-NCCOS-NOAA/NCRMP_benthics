@@ -361,7 +361,8 @@ load_NTOT_species <- function(region, inputdata, project){
                                  FGBNMS_2024_NTOT %>% dplyr::mutate(YEAR = 2015),
                                  FGBNMS_2024_NTOT %>% dplyr::mutate(YEAR = 2018),
                                  FGBNMS_2024_NTOT %>% dplyr::mutate(YEAR = 2022),
-                                 FGBNMS_2024_NTOT) %>%
+                                 FGBNMS_2024_NTOT,
+                                 FGBNMS_2024_NTOT %>% dplyr::mutate(YEAR = 2026)) %>%
       dplyr::mutate(ANALYSIS_STRATUM = "FGBNMS",
                     PROT = NA_character_) %>%
       dplyr::group_by(REGION, YEAR, ANALYSIS_STRATUM, DEPTH_STRAT, PROT) %>%

@@ -7,7 +7,7 @@
 NCRMP_make_weighted_species_coral_cover_data(region, sppcvr, project = "NULL")
 }
 \arguments{
-\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 
 \item{sppcvr}{A dataframe of site and species level percent cover data.}
 

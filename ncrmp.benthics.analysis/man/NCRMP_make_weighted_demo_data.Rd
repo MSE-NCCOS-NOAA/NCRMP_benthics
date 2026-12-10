@@ -17,7 +17,7 @@ NCRMP_make_weighted_demo_data(
 
 \item{inputdata}{A dataframe A dataframe of coral demographic data. Can be in various forms.}
 
-\item{region}{A string indicating the region.  Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region.  Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 
 \item{datatype}{A string indicating the datatype. String is based on the inputdata supplied.}
 }

@@ -22,8 +22,8 @@
 # NCRMP_calculate_cover.R
 #
 
-# NCRMP Caribbean Benthic analytics team: Groves, viehman, Williams
-# Last update: Jul 2025
+# NCRMP Caribbean Benthic analytics team: Groves, viehman, Williams, Sturm, Krampitz
+# Last update: Oct 2026
 
 
 ##############################################################################################################################
@@ -59,57 +59,40 @@ NCRMP_make_weighted_LPI_data <- function(inputdata, region, project = "NULL"){
   ### #processing cover data (used by both FL and non-FL regions) ####
   process_cover_data <- function(data, region_is_FL = TRUE) {
 
-    # Group data by YEAR, ANALYSIS_STRATUM, STRAT, PROT (if FL) or cover_group
-    if (region_is_FL == TRUE) {
+    if (region_is_FL) {
       grouping_vars <- c("YEAR", "ANALYSIS_STRATUM", "STRAT", "PROT", "cover_group")
+      join_vars <- c("YEAR", "ANALYSIS_STRATUM", "STRAT", "PROT")
     } else {
       grouping_vars <- c("YEAR", "ANALYSIS_STRATUM", "STRAT", "cover_group")
+      join_vars <- c("YEAR", "ANALYSIS_STRATUM", "STRAT")
     }
 
     cover_est <- data %>%
-      dplyr::group_by(across(all_of(grouping_vars))) %>%
+      dplyr::group_by(dplyr::across(dplyr::all_of(grouping_vars))) %>%
       dplyr::summarise(
-        # calculate mean cover
-        avcvr = mean(Percent_Cvr),
-        # calculate stratum variance
-        svar = var(Percent_Cvr),
-        # calculate N
-        n = length(Percent_Cvr),
-        # calculate mean stratum depth
+        avcvr = if (all(is.na(Percent_Cvr))) NA_real_ else mean(Percent_Cvr, na.rm = TRUE),
+        svar = if (sum(!is.na(Percent_Cvr)) >= 2) stats::var(Percent_Cvr, na.rm = TRUE) else NA_real_,
+        n = sum(!is.na(Percent_Cvr)),
         MIN_DEPTH = mean(MIN_DEPTH, na.rm = TRUE),
         MAX_DEPTH = mean(MAX_DEPTH, na.rm = TRUE),
-        DEPTH_M = (MIN_DEPTH + MAX_DEPTH) / 2
+        DEPTH_M = (MIN_DEPTH + MAX_DEPTH) / 2,
+        .groups = "drop"
       ) %>%
-      # Handle 0 variance values
+      dplyr::left_join(ntot, by = join_vars) %>%
       dplyr::mutate(
-        svar = ifelse(svar == 0, 0.00000001, svar),
-        Var = svar / n,
+        n = tidyr::replace_na(n, 0L),
+        FPC = dplyr::if_else(n > 0, 1 - (n / NTOT), NA_real_),
+        Var = dplyr::case_when(
+          n > 0 & n == NTOT ~ 0,
+          n >= 2 ~ FPC * svar / n,
+          TRUE ~ NA_real_
+        ),
         std = sqrt(svar),
         SE = sqrt(Var),
-        CV_perc = (SE / avcvr) * 100
-      )
-
-    cover_est <- cover_est %>%
-      # Merge ntot with coral_est
-      dplyr::full_join(., ntot) %>%
-      # stratum estimates
-      dplyr::mutate(whavcvr = wh * avcvr,
-                    whsvar = wh^2 * Var,
-                    n = tidyr::replace_na(n, 0)) %>%
-      dplyr::filter(cover_group != "NA")
-
-    region_is_FL = TRUE
-
-    # Merge with NTOT data
-    cover_est <- cover_est %>%
-      mutate(PROT = as.factor(PROT)) %>%
-      dplyr::full_join(ntot) %>%
-      # Calculate weighted estimates and handle missing values
-      dplyr::mutate(
+        CV_perc = dplyr::if_else(!is.na(avcvr) & avcvr > 0, (SE / avcvr) * 100, NA_real_),
         whavcvr = wh * avcvr,
         whsvar = wh^2 * Var,
-        n = tidyr::replace_na(n, 0),
-        PROT = if (region_is_FL) PROT else NA_character_,  #Set PROT to NA for non-FL regions
+        PROT = if (region_is_FL) as.factor(PROT) else as.factor(NA)
       ) %>%
       dplyr::filter(cover_group != "NA")
 
@@ -129,7 +112,7 @@ NCRMP_make_weighted_LPI_data <- function(inputdata, region, project = "NULL"){
 
   ####  strata_means   ####
   cover_strata <- cover_est %>%
-    dplyr::select(REGION, YEAR, ANALYSIS_STRATUM, STRAT, PROT, DEPTH_M, cover_group, n, avcvr, Var, SE, CV_perc) %>%
+    dplyr::select(REGION, YEAR, ANALYSIS_STRATUM, STRAT, PROT, DEPTH_M, cover_group, n, svar, FPC, avcvr, Var, SE, CV_perc) %>%
     dplyr::mutate(n = tidyr::replace_na(n, 0)) %>%
     # replace inf values so we can add the strata means
     dplyr::mutate(CV_perc = case_when(CV_perc == Inf ~ NA_real_, TRUE ~ CV_perc))
@@ -155,5 +138,3 @@ NCRMP_make_weighted_LPI_data <- function(inputdata, region, project = "NULL"){
   )
   return(output)
 }
-
-

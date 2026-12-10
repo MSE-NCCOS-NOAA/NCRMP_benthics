@@ -14,7 +14,7 @@ NCRMP_make_size_bins(
 )
 }
 \arguments{
-\item{region}{A string indicating the region.  Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region.  Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 
 \item{project}{A string indicating the project, NCRMP or NCRMP and DRM combined ("NCRMP_DRM").}
 

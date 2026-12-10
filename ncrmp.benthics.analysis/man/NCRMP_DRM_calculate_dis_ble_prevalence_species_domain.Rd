@@ -10,10 +10,10 @@ NCRMP_DRM_calculate_dis_ble_prevalence_species_domain(project, region)
 \arguments{
 \item{project}{A string indicating the project, NCRMP, MIR, or NCRMP and DRM combined ("NCRMP_DRM").}
 
-\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 }
 \value{
-A list dataframes, 1) bleaching prevalence domain estimates and
+A list of dataframes: 1) bleaching prevalence domain estimates and
 2) disease prevalence domain estimates, for all years of a given region.
 }
 \description{

@@ -60,7 +60,8 @@ NCRMP_calculate_ESA_corals_PresAbs <- function() {
     change_analysis_strat(SEFCRI_2018_inverts_ESAcorals),
     change_analysis_strat(SEFCRI_2020_inverts_ESAcorals),
     change_analysis_strat(SEFCRI_2022_inverts_ESAcorals),
-    change_analysis_strat(SEFCRI_2024_inverts_ESAcorals)
+    change_analysis_strat(SEFCRI_2024_inverts_ESAcorals)#,
+  #  change_analysis_strat(SEFCRI_2026_inverts_ESAcorals)
   )
 
   ####  FLK   ####
@@ -72,7 +73,8 @@ NCRMP_calculate_ESA_corals_PresAbs <- function() {
     update_protection_status(
       (change_analysis_strat(FLK_2022_inverts_ESAcorals)), FLK_2020_sample_frame@data) %>%
                                dplyr::mutate(PROT = 0) ,
-    FLK_2024_inverts_ESAcorals %>% dplyr::mutate(PROT = 0)%>% change_analysis_strat()
+    FLK_2024_inverts_ESAcorals %>% dplyr::mutate(PROT = 0)%>% change_analysis_strat()#,
+   # FLK_2026_inverts_ESAcorals %>% dplyr::mutate(PROT = 0)%>% change_analysis_strat()
   )
 
 
@@ -87,7 +89,8 @@ NCRMP_calculate_ESA_corals_PresAbs <- function() {
     change_analysis_strat(Tortugas_2018_inverts_ESAcorals) %>%dplyr::select(-METERS_COMPLETED),
     change_analysis_strat(Tortugas_2020_inverts_ESAcorals) %>%dplyr::select(-METERS_COMPLETED),
     change_analysis_strat(Tortugas_2022_inverts_ESAcorals) %>%dplyr::select(-METERS_COMPLETED),
-    change_analysis_strat(Tortugas_2024_inverts_ESAcorals) %>%dplyr::select(-METERS_COMPLETED)
+    change_analysis_strat(Tortugas_2024_inverts_ESAcorals) %>%dplyr::select(-METERS_COMPLETED)#,
+#    change_analysis_strat(Tortugas_2026_inverts_ESAcorals) %>%dplyr::select(-METERS_COMPLETED)
   )
 
   ####Combine FL Datasets####
@@ -136,6 +139,8 @@ NCRMP_calculate_ESA_corals_PresAbs <- function() {
       FGBNMS_2022_inverts_ESAcorals %>%
         dplyr::mutate(ANALYSIS_STRATUM = "FGBNMS",MAPGRID_NR = as.factor(MAPGRID_NR)),
       FGBNMS_2024_inverts_ESAcorals %>%
+        dplyr::mutate(ANALYSIS_STRATUM = "FGBNMS",MAPGRID_NR = as.factor(MAPGRID_NR)),
+      FGBNMS_2026_inverts_ESAcorals %>%
         dplyr::mutate(ANALYSIS_STRATUM = "FGBNMS",MAPGRID_NR = as.factor(MAPGRID_NR))
     )
 

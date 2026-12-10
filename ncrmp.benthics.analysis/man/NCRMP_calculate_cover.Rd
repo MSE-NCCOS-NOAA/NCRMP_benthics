@@ -4,10 +4,10 @@
 \alias{NCRMP_calculate_cover}
 \title{Creates percent cover dataframe}
 \usage{
-NCRMP_calculate_cover(region, project = "NULL")
+NCRMP_calculate_cover(region, project = "NCRMP")
 }
 \arguments{
-\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 
 \item{project}{A string indicating the project: "NCRMP" or "MIR".}
 }

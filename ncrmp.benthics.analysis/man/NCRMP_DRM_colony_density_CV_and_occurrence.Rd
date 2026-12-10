@@ -10,11 +10,11 @@ NCRMP_DRM_colony_density_CV_and_occurrence(
   year,
   file_path = "NULL",
   species_filter = "NULL",
-  project
+  project = "NULL"
 )
 }
 \arguments{
-\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 
 \item{ptitle}{A string indicating the plot title, usually the region.}
 

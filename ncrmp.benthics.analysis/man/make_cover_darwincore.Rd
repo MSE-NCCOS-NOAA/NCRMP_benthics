@@ -9,7 +9,7 @@ make_cover_darwincore(dat, region, year)
 \arguments{
 \item{dat}{A dataframe of analysis ready LPI data to be converted into Darwin Core.}
 
-\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 
 \item{year}{A numeric indicating the year.}
 }
