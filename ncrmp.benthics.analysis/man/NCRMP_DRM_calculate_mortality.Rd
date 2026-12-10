@@ -9,7 +9,7 @@ NCRMP_DRM_calculate_mortality(project, region, species_filter = "NULL")
 \arguments{
 \item{project}{A string indicating the project, NCRMP ("NCRMP") or NCRMP and DRM combined ("NCRMO_DRM").}
 
-\item{region}{A string indicating the region. Options include: "FLK", "SEFCRI", "Tortugas", "STX", "STTSTJ", and "GOM".}
+\item{region}{A string indicating the region. Options include: "FLK", "SEFCRI", "Tortugas", "STX", "STTSTJ", and "FGB".}
 
 \item{species_filter}{An optional string indicating whether to filter to a subset of species.}
 }

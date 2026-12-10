@@ -13,7 +13,7 @@ NCRMP_DRM_calculate_disease_prevalence_sites(
 \arguments{
 \item{project}{A string indicating the project, NCRMP or NCRMP and DRM combined ("NCRMP_DRM").}
 
-\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 
 \item{species_filter}{An optional concatenated string indicating whether to filter to a subset of species}
 }

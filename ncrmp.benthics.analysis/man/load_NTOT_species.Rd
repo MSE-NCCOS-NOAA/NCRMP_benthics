@@ -7,7 +7,7 @@
 load_NTOT_species(region, inputdata, project)
 }
 \arguments{
-\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 
 \item{inputdata}{A dataframe of stratum weights, specific to each species and year, in the region selected.}
 

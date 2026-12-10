@@ -7,7 +7,7 @@
 load_NTOT(region, inputdata, project)
 }
 \arguments{
-\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 
 \item{inputdata}{A dataframe of coral demographic data. Can be in various forms.}
 

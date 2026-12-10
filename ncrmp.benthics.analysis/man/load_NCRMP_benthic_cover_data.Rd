@@ -9,7 +9,7 @@ load_NCRMP_benthic_cover_data(project = "NULL", region)
 \arguments{
 \item{project}{A string indicating the project: "NCRMP" or "MIR". Default is NCRMP.}
 
-\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "GOM".}
+\item{region}{A string indicating the region. Options are: "SEFCRI", "FLK", "Tortugas", "STX", "STTSTJ", "PRICO", and "FGB".}
 }
 \value{
 A dataframe of combined benthic cover data from specified region across all sampled years.

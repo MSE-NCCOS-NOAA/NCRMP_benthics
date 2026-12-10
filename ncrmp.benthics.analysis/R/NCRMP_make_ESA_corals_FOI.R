@@ -52,7 +52,7 @@ NCRMP_make_ESA_corals_FOI <- function(){
       TRUE ~ 0
     )
   }
-  
+
   # Helper: Converts species value to 1 if surveyed at all (+ A), 0 otherwise
   map_values_2 <- function(x) {
     dplyr::case_when(
@@ -60,9 +60,9 @@ NCRMP_make_ESA_corals_FOI <- function(){
       TRUE ~ 0
     )
   }
-  
+
   #### Combine all the datasets####
-  #Note: SEFCRI_2024 has RUGOSITY_CD dropped 
+  #Note: SEFCRI_2024 has RUGOSITY_CD dropped
   data <- dplyr::bind_rows(USVI_2023_inverts_ESAcorals,
                            PRICO_2023_inverts_ESAcorals,
                            FLK_2024_inverts_ESAcorals,
@@ -71,8 +71,12 @@ NCRMP_make_ESA_corals_FOI <- function(){
                            SEFCRI_2022_inverts_ESAcorals,
                            FLK_2022_inverts_ESAcorals,
                            Tortugas_2022_inverts_ESAcorals,
-                           SEFCRI_2024_inverts_ESAcorals
+                           SEFCRI_2024_inverts_ESAcorals,
+                           USVI_2025_inverts_ESAcorals,
+                           PRICO_2025_inverts_ESAcorals,
+                           FGBNMS_2026_inverts_ESAcorals
                            %>% dplyr::select(-RUGOSITY_CD))
+
 
 
   ####Helper function that sums ESA species ####
@@ -87,7 +91,7 @@ NCRMP_make_ESA_corals_FOI <- function(){
                        MFER = sum(M_FEROX),
                        .groups = "keep")
   }
-  
+
   #### Helper Function that pivots data longer####
   # this function includes the param values_to
   pivot_longer_function <- function(data, values_to){
@@ -96,7 +100,7 @@ NCRMP_make_ESA_corals_FOI <- function(){
                           names_to= "species",
                           values_to = values_to)
   }
-  
+
   #### Create presence counts by species by region/year ####
   esa_spp <- data%>%
     #Calc totals by species by region
@@ -110,8 +114,8 @@ NCRMP_make_ESA_corals_FOI <- function(){
       M_FEROX = map_values(M_FEROX)
     ) %>%
     dplyr::group_by(REGION, YEAR) %>%
-    summarise_esa_species() %>%
-    pivot_longer_function(values_to = "N") 
+    sum_esa_species() %>%
+    pivot_longer_function(values_to = "N")
 
 
   #### get total # of sites surveyed for each speciesn####
@@ -128,8 +132,8 @@ NCRMP_make_ESA_corals_FOI <- function(){
       M_FEROX = map_values_2(M_FEROX)
     ) %>%
     dplyr::group_by(REGION, YEAR) %>%
-    summarise_esa_species() %>%
-    pivot_longer_function(values_to = "Nsites") 
+    sum_esa_species() %>%
+    pivot_longer_function(values_to = "Nsites")
 
   ##### Join presence and denominator to calculate FOI####
   FOI_species <- esa_spp %>%

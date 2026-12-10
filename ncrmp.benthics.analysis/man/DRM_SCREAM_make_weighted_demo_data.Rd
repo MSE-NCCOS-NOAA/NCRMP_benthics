@@ -12,7 +12,7 @@ DRM_SCREAM_make_weighted_demo_data(inputdata, datatype)
 \item{datatype}{A string indicating the datatype}
 }
 \value{
-A dataframe
+A list of weighted strata and domain estimate dataframes
 }
 \description{
 Creates weighted demo data

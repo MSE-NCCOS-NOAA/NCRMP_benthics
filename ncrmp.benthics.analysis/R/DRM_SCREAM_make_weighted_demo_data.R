@@ -22,360 +22,247 @@
 #
 
 # NCRMP Caribbean Benthic analytics team: Viehman, Bauer, Groves
-# Last update: Apr 2019
+# Last update: Oct 2026
 
 
 ##############################################################################################################################
 
 #' Creates weighted demo data
 #'
-#'
-#'
-#'
 #' @param inputdata A dataframe
 #' @param datatype A string indicating the datatype
-#' @return A dataframe
+#' @return A list of weighted strata and domain estimate dataframes
 #' @importFrom magrittr "%>%"
 #' @export
 #'
-#'
-
 DRM_SCREAM_make_weighted_demo_data <- function(inputdata, datatype){
 
+  #### Input checks ####
+  valid_datatypes <- c("richness", "density", "mortality", "disease")
 
+  if (!datatype %in% valid_datatypes) {
+    stop("datatype must be one of: ", paste(valid_datatypes, collapse = ", "))
+  }
+
+  required_cols <- c("REGION", "YEAR", "STRAT", "PROT")
+
+  if (!all(required_cols %in% names(inputdata))) {
+    stop("inputdata is missing one or more required columns: ",
+         paste(setdiff(required_cols, names(inputdata)), collapse = ", "))
+  }
 
   #### Read in ntot ####
-
   FL_NTOT <- dplyr::bind_rows(SEFL_2014_NTOT, FLK_2014_NTOT, Tort_2014_NTOT) %>%
-
     dplyr::mutate(ANALYSIS_STRATUM = paste(STRAT, "/ PROT =", PROT, sep = " "))
 
-  # Filter NTOT to only strata sampled that year
-
-  # Make a dataframe of just the YEAR and STRAT
+  #### Filter NTOT to only strata sampled that year ####
   tmp <- inputdata %>%
     dplyr::mutate(ANALYSIS_STRATUM = paste(STRAT, "/ PROT =", PROT, sep = " ")) %>%
     dplyr::group_by(YEAR, ANALYSIS_STRATUM) %>%
-    dplyr::summarise(N = length(ANALYSIS_STRATUM))
+    dplyr::summarise(N = dplyr::n(), .groups = "drop")
 
-  # Make a list of all the years
   Years <- sort(unique(tmp$YEAR))
-  # And an empty list to populate with strata sampled for each year
-  Filter <- vector('list', length(Years))
-
-  # Create an empty dataframe to populate with new ntot files
   ntot_all <- data.frame()
 
-  # Use a loop to create a unique list for each year of strata sampled
-  for(i in Years){
-    a <- tmp %>% dplyr::filter(YEAR == i)
-    Filter[[i]] = unique(a$ANALYSIS_STRATUM)
-    assign(paste("Filter", i, sep = "_"), Filter[[i]])
+  for (i in Years) {
+    sampled_strata <- tmp %>%
+      dplyr::filter(YEAR == i) %>%
+      dplyr::pull(ANALYSIS_STRATUM) %>%
+      unique()
 
-  ##### Create NTOT for each year
-
-    ntot <- FL_NTOT %>%
-      # Assign year
-      dplyr::mutate(YEAR = i)  %>%
-      # Filter to just strata sampled
-      dplyr::filter(ANALYSIS_STRATUM %in% Filter[[i]]) %>%
-      # Calculate total grid (cell) size, based on strata sampled
+    ntot_i <- FL_NTOT %>%
+      dplyr::mutate(YEAR = i) %>%
+      dplyr::filter(ANALYSIS_STRATUM %in% sampled_strata) %>%
       dplyr::group_by(REGION, YEAR, ANALYSIS_STRATUM, PROT) %>%
-      dplyr::summarise(NTOT = sum(NTOT)) %>%
-      dplyr::ungroup() %>%
+      dplyr::summarise(NTOT = sum(NTOT), .groups = "drop") %>%
       dplyr::group_by(REGION, YEAR) %>%
       dplyr::mutate(ngrtot = sum(NTOT)) %>%
       dplyr::ungroup()
 
-  # Create a dataframe for each individual NTOT for reference
-  assign(paste("ntot", i, sep = "_"), ntot)
-
-  # Combine into a single ntot
-  ntot_all <- dplyr::bind_rows(ntot_all, ntot)
-
-}
+    ntot_all <- dplyr::bind_rows(ntot_all, ntot_i)
+  }
 
   ntot <- ntot_all %>%
-    dplyr::mutate(wh = NTOT/ngrtot) %>%
-    # Add rugosity code
-    dplyr::mutate(RUG_CD = dplyr::case_when(REGION == "SEFCRI" ~ as.character(substr(ANALYSIS_STRATUM, 5, 5)),
-                                            TRUE ~ NA_character_),
-                  REGION = dplyr::case_when(REGION == "FLA KEYS" ~ "FLK",
-                                            REGION == "DRY TORT" ~ "Tortugas",
-                                            REGION == "SEFCRI" ~ "SEFCRI")) %>%
-    dplyr::mutate(PROT = as.factor(PROT),
-                  RUG_CD = as.factor(RUG_CD))
+    dplyr::mutate(
+      wh = NTOT / ngrtot,
+      RUG_CD = dplyr::case_when(
+        REGION == "SEFCRI" ~ as.character(substr(ANALYSIS_STRATUM, 5, 5)),
+        TRUE ~ NA_character_
+      ),
+      REGION = dplyr::case_when(
+        REGION == "FLA KEYS" ~ "FLK",
+        REGION == "DRY TORT" ~ "Tortugas",
+        REGION == "SEFCRI" ~ "SEFCRI",
+        TRUE ~ REGION
+      ),
+      PROT = as.factor(PROT),
+      RUG_CD = as.factor(RUG_CD)
+    )
 
+  join_keys <- c("REGION", "YEAR", "ANALYSIS_STRATUM")
 
-  #### Calculate weighted species richness ####
+  if (anyDuplicated(ntot[join_keys])) {
+    stop("NTOT data contains duplicate REGION/YEAR/ANALYSIS_STRATUM rows.")
+  }
 
-  if(datatype == "richness"){
+  #### Generic helper ####
+  calc_weighted_metric <- function(data, value_col, by_extra = NULL,
+                                   mean_name, domain_mean_name,
+                                   strata_output_name) {
 
-    # Calculate avdns, svar, n and std
-    richness_est <- inputdata %>%
-      # group by analysis level strata
-      dplyr::mutate(ANALYSIS_STRATUM = paste(STRAT, "/ PROT =", PROT, sep = " ")) %>%
-      dplyr::group_by(REGION, YEAR, ANALYSIS_STRATUM, STRAT, PROT) %>% # Modify this line to changes analysis substrate
+    grouping_vars <- c("REGION", "YEAR", "ANALYSIS_STRATUM", "STRAT", "PROT", by_extra)
+
+    metric_est <- data %>%
+      dplyr::mutate(
+        ANALYSIS_STRATUM = paste(STRAT, "/ PROT =", PROT, sep = " "),
+        metric_value = .data[[value_col]]
+      ) %>%
+      dplyr::group_by(dplyr::across(dplyr::all_of(grouping_vars))) %>%
       dplyr::summarise(
-        # compute average richness
-        avspr = mean(SPP_RICHNESS),
-        # compute stratum variance
-        svar = var(SPP_RICHNESS),
-        n = length(SPP_RICHNESS)) %>%
-      # convert 0 for stratum variance so that the sqrt is a small # but not a 0
-      dplyr::mutate(svar = dplyr::case_when(svar == 0 ~ 0.00000001,
-                                            TRUE ~ svar)) %>%
-      dplyr::mutate(std = sqrt(svar))
-
-    richness_est <- richness_est %>%
-      # Merge ntot with richness_est
-      dplyr::full_join(., ntot) %>%
-      # stratum estimates
-      dplyr::mutate(whavspr = wh * avspr,
-                    whsvar = wh^2 * svar,
-                    whstd = wh * std,
-                    n = tidyr::replace_na(n, 0))
-
-
-    # Reformat output
-
-    richness_est <- richness_est %>%
-      dplyr::select(REGION, YEAR, ANALYSIS_STRATUM, STRAT, RUG_CD, PROT, NTOT, ngrtot, wh, n, avspr, svar, std, whavspr, whsvar, whstd)
-
-    unwh_richness_strata <-  richness_est %>%
-      dplyr::select(REGION, YEAR, ANALYSIS_STRATUM, STRAT, RUG_CD, PROT, NTOT, ngrtot, wh, n, avspr, svar, std)
-
-
-    ## Domain Estimates
-    Domain_est <- richness_est %>%
-      dplyr::group_by(REGION, YEAR) %>%
-      dplyr::summarise(avSpR = sum(whavspr),
-                       var = sum(whsvar, na.rm = T),
-                       std = sqrt(var),
-                       ngrtot = sum(NTOT) ) %>%
+        n = sum(!is.na(metric_value)),
+        !!mean_name := if (all(is.na(metric_value))) NA_real_ else mean(metric_value, na.rm = TRUE),
+        svar = if (sum(!is.na(metric_value)) >= 2) stats::var(metric_value, na.rm = TRUE) else NA_real_,
+        .groups = "drop"
+      ) %>%
+      dplyr::full_join(ntot, by = c("REGION", "YEAR", "ANALYSIS_STRATUM", "PROT")) %>%
+      dplyr::mutate(
+        n = tidyr::replace_na(n, 0L),
+        FPC = dplyr::if_else(n > 0, 1 - (n / NTOT), NA_real_),
+        Var = dplyr::case_when(
+          n > 0 & n == NTOT ~ 0,
+          n >= 2 ~ FPC * svar / n,
+          TRUE ~ NA_real_
+        ),
+        std = sqrt(svar),
+        SE = sqrt(Var),
+        CV_perc = dplyr::if_else(!is.na(.data[[mean_name]]) & .data[[mean_name]] > 0,
+                                 100 * SE / .data[[mean_name]],
+                                 NA_real_),
+        whmean = wh * .data[[mean_name]],
+        whvar = wh^2 * Var
+      ) %>%
       dplyr::ungroup()
 
+    strata_out <- metric_est %>%
+      dplyr::select(
+        REGION, YEAR, ANALYSIS_STRATUM, STRAT, RUG_CD, PROT,
+        NTOT, ngrtot, wh, n,
+        dplyr::all_of(mean_name),
+        svar, std, FPC, Var, SE, CV_perc,
+        dplyr::all_of(by_extra)
+      )
 
+    domain_group_vars <- c("REGION", "YEAR", by_extra)
 
-    ################
-    # Export
-    ################
-
-    # Create list to export
-    output <- list(
-      "unwh_richness_strata" = unwh_richness_strata,
-      "Domain_est" = Domain_est)
-
-    return(output)
-
-  }
-
-  #### Calculate weighted density ####
-
-  if(datatype == "density"){
-
-    # Calculate avdns, svar, n and std
-    density_est <- inputdata %>%
-      # group by analysis level strata
-      dplyr::mutate(ANALYSIS_STRATUM = paste(STRAT, "/ PROT =", PROT, sep = " ")) %>%
-      dplyr::group_by(REGION, YEAR,ANALYSIS_STRATUM, STRAT, PROT) %>% # Modify this line to changes analysis substrate
+    domain_out <- metric_est %>%
+      dplyr::group_by(dplyr::across(dplyr::all_of(domain_group_vars))) %>%
       dplyr::summarise(
-        # compute average density
-        avden = mean(DENSITY),
-        # compute stratum variance
-        svar = var(DENSITY),
-        n = length(DENSITY)) %>%
-      # convert 0 for stratum variance so that the sqrt is a small # but not a 0
-      dplyr::mutate(svar = dplyr::case_when(svar == 0 ~ 0.00000001,
-                                            TRUE ~ svar)) %>%
-      dplyr::mutate(Var=svar/n, #variance of mean density in stratum
-                      std = sqrt(svar), # std dev of density in stratum
-                      SE=sqrt(Var), #SE of the mean density in stratum
-                      CV_perc=(SE/avden)*100)
+        !!domain_mean_name := sum(whmean, na.rm = TRUE),
+        Var = sum(whvar, na.rm = TRUE),
+        SE = sqrt(Var),
+        CV_perc = dplyr::if_else(!is.na(.data[[domain_mean_name]]) & .data[[domain_mean_name]] > 0,
+                                 100 * SE / .data[[domain_mean_name]],
+                                 NA_real_),
+        n_sites = sum(n, na.rm = TRUE),
+        n_strat = dplyr::n_distinct(ANALYSIS_STRATUM),
+        ngrtot = sum(NTOT),
+        .groups = "drop"
+      )
 
-      density_est <- density_est %>%
-        # Merge ntot with coral_est_spp
-        dplyr::full_join(., ntot) %>%
-        # stratum estimates
-        dplyr::mutate(whavden = wh * avden,
-                      whvar = wh^2 * Var,
-                      n = tidyr::replace_na(n, 0))  %>%
-        dplyr::ungroup()
-
-    # Reformat output
-
-    # strata_means
-    density_strata <-  density_est %>%
-      dplyr::select(REGION, YEAR, ANALYSIS_STRATUM, STRAT, RUG_CD, PROT, n, avden, Var, SE, CV_perc) %>%
-      dplyr::mutate(RUG_CD = as.factor(RUG_CD))
-
-    ## Domain Estimates
-    # region/population means
-    Domain_est <- density_est %>%
-      dplyr::group_by(REGION, YEAR) %>%
-      dplyr::summarise(avDen = sum(whavden, na.rm = T), # This accounts for strata with 0 species of interest present
-                       Var = sum(whvar, na.rm = T),    # This accounts for strata with N = 1
-                       SE=sqrt(Var),
-                       CV_perc=(SE/avDen)*100,
-                       n_sites = sum(n),
-                       n_strat = length(unique(ANALYSIS_STRATUM)),
-                       ngrtot = sum(NTOT) )  %>%
-    dplyr::ungroup()
-
-    ################
-    # Export
-    ################
-
-    # Create list to export
     output <- list(
-      "density_strata" = density_strata,
-      "Domain_est" = Domain_est)
+      strata = strata_out,
+      domain = domain_out
+    )
 
-    return(output)
-
+    names(output)[1] <- strata_output_name
+    output
   }
 
+  #### Richness ####
+  if (datatype == "richness") {
 
-  if(datatype == "mortality"){
+    if (!"SPP_RICHNESS" %in% names(inputdata)) {
+      stop("inputdata must contain SPP_RICHNESS for datatype = 'richness'.")
+    }
 
+    out <- calc_weighted_metric(
+      data = inputdata,
+      value_col = "SPP_RICHNESS",
+      by_extra = NULL,
+      mean_name = "avspr",
+      domain_mean_name = "avSpR",
+      strata_output_name = "unwh_richness_strata"
+    )
 
-    # Calculate avdns, svar, n and std
-    mortality_est <- inputdata %>%
-      # group by analysis level strata
-      dplyr::mutate(ANALYSIS_STRATUM = paste(STRAT, "/ PROT =", PROT, sep = " ")) %>%
-      dplyr::group_by(YEAR, ANALYSIS_STRATUM, STRAT, PROT, MORT_TYPE) %>% # Modify this line to changes analysis substrate
-      dplyr::summarise(
-        # compute average density
-        avmort = mean(avsitemort),
-        # compute stratum variance
-        svar = var(avsitemort),
-        n = length(avsitemort)) %>%
-      # convert 0 for stratum variance so that the sqrt is a small # but not a 0
-      dplyr::mutate(svar = dplyr::case_when(svar == 0 ~ 0.00000001,
-                                            TRUE ~ svar)) %>%
-      dplyr::mutate(Var=svar/n, #variance of mean density in stratum
-                      std = sqrt(svar), # std dev of density in stratum
-                      SE=sqrt(Var), #SE of the mean density in stratum
-                      CV_perc=(SE/avmort)*100)
-
-      mortality_est <- mortality_est %>%
-        # Merge ntot with coral_est_spp
-        dplyr::full_join(., ntot) %>%
-        # stratum estimates
-        dplyr::mutate(whavmort = wh * avmort,
-                      whvar = wh^2 * Var,
-                      n = tidyr::replace_na(n, 0))  %>%
-        dplyr::ungroup()
-
-
-    # Reformat output
-
-    # strata_means
-    unwh_mortality_strata <-  mortality_est %>%
-      dplyr::select(REGION, YEAR, ANALYSIS_STRATUM, STRAT, RUG_CD, PROT, n, avmort, Var, SE, CV_perc) %>%
-      dplyr::mutate(RUG_CD = as.factor(RUG_CD))
-
-    ## Domain Estimates
-    # region/population means
-    Domain_est <- mortality_est %>%
-      dplyr::group_by(REGION, YEAR) %>%
-      dplyr::summarise(avMort = sum(whavmort, na.rm = T), # This accounts for strata with 0 species of interest present
-                       Var = sum(whvar, na.rm = T),    # This accounts for strata with N = 1
-                       SE=sqrt(Var),
-                       CV_perc=(SE/avMort)*100,
-                       n_sites = sum(n),
-                       n_strat = length(unique(ANALYSIS_STRATUM)),
-                       ngrtot = sum(NTOT) )  %>%
-    dplyr::ungroup()
-
-
-    ################
-    # Export
-    ################
-
-    # Create list to export
-    output <- list(
-      "mortality_strata" = unwh_mortality_strata,
-      "Domain_est" = Domain_est)
-
-    return(output)
+    return(list(
+      unwh_richness_strata = out$unwh_richness_strata,
+      Domain_est = out$domain
+    ))
   }
 
-   if(datatype == "disease"){
+  #### Density ####
+  if (datatype == "density") {
 
+    if (!"DENSITY" %in% names(inputdata)) {
+      stop("inputdata must contain DENSITY for datatype = 'density'.")
+    }
 
-      # Calculate avprev, svar, n and std
-      disease_est <- inputdata %>%
-        # group by analysis level strata
-        dplyr::mutate(ANALYSIS_STRATUM = paste(STRAT, "/ PROT =", PROT, sep = " ")) %>%
-        dplyr::group_by(YEAR, ANALYSIS_STRATUM, STRAT, PROT) %>% # Modify this line to changes analysis substrate
-        dplyr::summarise(# compute average density
-          avprev = mean(DIS_PREV),
-          # compute stratum variance
-          svar = var(DIS_PREV),
-          # calculate N
-          n = length(DIS_PREV)) %>%
-        # convert 0 for stratum variance so that the sqrt is a small # but not a 0
-        dplyr::mutate(svar = dplyr::case_when(svar == 0 ~ 0.00000001,
-                                              TRUE ~ svar)) %>%
-        dplyr::mutate(std = sqrt(svar))
+    out <- calc_weighted_metric(
+      data = inputdata,
+      value_col = "DENSITY",
+      by_extra = NULL,
+      mean_name = "avden",
+      domain_mean_name = "avDen",
+      strata_output_name = "density_strata"
+    )
 
-      disease_est <- disease_est %>%
-        # Merge ntot with coral_est_spp
-        dplyr::full_join(., ntot) %>%
-        # stratum estimates
-        dplyr::mutate(whavprev = wh * avprev,
-                      whsvar = wh^2 * svar,
-                      whstd = wh * std,
-                      n = tidyr::replace_na(n, 0))
-
-
-    # Reformat output
-
-    disease_est <- disease_est %>%
-      dplyr::select(REGION, YEAR, ANALYSIS_STRATUM, STRAT, RUG_CD, PROT, NTOT, ngrtot, wh, n, avprev, svar, std, whavprev, whsvar, whstd)
-
-    unwh_dis_prev_strata <-  disease_est %>%
-      dplyr::select(REGION, YEAR, ANALYSIS_STRATUM, STRAT, RUG_CD, PROT, NTOT, ngrtot, wh, n, avprev, svar, std)
-
-    ## Domain Estimates
-    Domain_est <- disease_est %>%
-      dplyr::group_by(REGION, YEAR) %>%
-      dplyr::summarise(avPrev = sum(whavprev, na.rm = T), # This accounts for strata with 0 species of interest present
-                       var = sum(whsvar, na.rm = T),    # This accounts for strata with N = 1
-                       std = sqrt(var),
-                       ngrtot = sum(NTOT) ) %>%
-      dplyr::ungroup()
-
-    ################
-    # Export
-    ################
-
-    # Create list to export
-    output <- list(
-      "unwh_dis_prev_strata" = unwh_dis_prev_strata,
-      "Domain_est" = Domain_est)
-
-    return(output)
-
-
-
+    return(list(
+      density_strata = out$density_strata,
+      Domain_est = out$domain
+    ))
   }
 
+  #### Mortality ####
+  if (datatype == "mortality") {
 
+    if (!all(c("avsitemort", "MORT_TYPE") %in% names(inputdata))) {
+      stop("inputdata must contain avsitemort and MORT_TYPE for datatype = 'mortality'.")
+    }
+
+    out <- calc_weighted_metric(
+      data = inputdata,
+      value_col = "avsitemort",
+      by_extra = "MORT_TYPE",
+      mean_name = "avmort",
+      domain_mean_name = "avMort",
+      strata_output_name = "mortality_strata"
+    )
+
+    return(list(
+      mortality_strata = out$mortality_strata,
+      Domain_est = out$domain
+    ))
+  }
+
+  #### Disease ####
+  if (datatype == "disease") {
+
+    if (!"DIS_PREV" %in% names(inputdata)) {
+      stop("inputdata must contain DIS_PREV for datatype = 'disease'.")
+    }
+
+    out <- calc_weighted_metric(
+      data = inputdata,
+      value_col = "DIS_PREV",
+      by_extra = NULL,
+      mean_name = "avprev",
+      domain_mean_name = "avPrev",
+      strata_output_name = "unwh_dis_prev_strata"
+    )
+
+    return(list(
+      unwh_dis_prev_strata = out$unwh_dis_prev_strata,
+      Domain_est = out$domain
+    ))
+  }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
