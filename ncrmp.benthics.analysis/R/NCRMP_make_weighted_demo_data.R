@@ -118,6 +118,7 @@ NCRMP_make_weighted_demo_data <- function(project, inputdata, region, datatype, 
       select(REGION, YEAR, ANALYSIS_STRATUM, STRAT, RUG_CD, PROT, NTOT, n, avspr, Var, SE) %>%
       mutate(RUG_CD = as.factor(RUG_CD))
 
+    #Domain level estimates
     Domain_est <- richness_est %>%
       group_by(REGION, YEAR) %>%
       summarise(
@@ -201,6 +202,7 @@ NCRMP_make_weighted_demo_data <- function(project, inputdata, region, datatype, 
         dplyr::group_by(REGION, YEAR) %>%
         calc_domain_estimates()
 
+      #Export
       output <- list(
         "density_strata" = density_strata,
         "Domain_est" = Domain_est
@@ -428,6 +430,8 @@ NCRMP_make_weighted_demo_data <- function(project, inputdata, region, datatype, 
   if(datatype == "diversity"){
 
     if(region %in% FL) {
+
+      # Calculate avdiv, svar, n and std
       diversity_est <- inputdata %>%
         dplyr::mutate(ANALYSIS_STRATUM = paste(STRAT, "/ PROT =", PROT, sep = " ")) %>%
         diversity_helper_function()
@@ -454,7 +458,6 @@ NCRMP_make_weighted_demo_data <- function(project, inputdata, region, datatype, 
       dplyr::select(REGION, YEAR, ANALYSIS_STRATUM, STRAT, PROT, NTOT, n,
                     avSimp, avInvSimp, avShannon, Var_Simp, Var_InvSimp, Var_Shan,
                     SE_Simp, SE_InvSimp, SE_Shan)
-
     Domain_est <- diversity_est %>%
       dplyr::group_by(REGION, YEAR) %>%
       dplyr::summarise(
@@ -474,6 +477,7 @@ NCRMP_make_weighted_demo_data <- function(project, inputdata, region, datatype, 
       ) %>%
       dplyr::ungroup()
 
+    # Create list to export
     output <- list(
       "diversity_strata" = diversity_strata,
       "Domain_est_div" = Domain_est
@@ -569,7 +573,8 @@ NCRMP_make_weighted_demo_data <- function(project, inputdata, region, datatype, 
     return(output)
   }
 
-  #### Helper Function: Calculate Size ####
+
+  ####Helper Function: Calculate Size ####
   calc_size <- function(data){
     data %>%
       dplyr::summarise(
@@ -615,7 +620,6 @@ NCRMP_make_weighted_demo_data <- function(project, inputdata, region, datatype, 
         dplyr::mutate(ANALYSIS_STRATUM = paste(STRAT, "/ PROT =", PROT, sep = " ")) %>%
         dplyr::group_by(YEAR, ANALYSIS_STRATUM, STRAT, PROT) %>%
         calc_size()
-    }
 
     if(region %in% FL && project == "NCRMP_DRM"){
       size_est <- inputdata %>%
@@ -793,13 +797,7 @@ NCRMP_make_weighted_demo_data <- function(project, inputdata, region, datatype, 
         calc_size_species()
     }
 
-    if(region %in% FGB | region %in% Carib) {
-      size_est <- inputdata %>%
-        dplyr::mutate(ANALYSIS_STRATUM = STRAT) %>%
-        dplyr::group_by(YEAR, ANALYSIS_STRATUM, STRAT, SPECIES_CD, SPECIES_NAME) %>%
-        calc_size_species()
-    }
-
+    # Reformat output
     if(project == "NCRMP"){
       size_est_species <- size_est %>%
         dplyr::select(REGION, YEAR, SPECIES_CD, SPECIES_NAME, ANALYSIS_STRATUM, STRAT, PROT, NTOT, ngrtot, wh, n_sites,

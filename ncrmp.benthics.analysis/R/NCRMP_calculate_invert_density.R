@@ -128,12 +128,28 @@ NCRMP_calculate_invert_density <- function(region, project = "NULL") {
   if(region == "STTSTJ"){
     datasets <- list(
       USVI_2013_inverts_ESAcorals %>% dplyr::filter(REGION == "STTSTJ"),
-      USVI_2015_inverts_ESAcorals %>% dplyr::filter(REGION == "STTSTJ"),
+      USVI_2015_inverts_ESAcorals %>% dplyr::filter(!is.na(DIADEMA_NUM)) %>% dplyr::filter(REGION == "STTSTJ"),
       USVI_2017_inverts_ESAcorals %>% dplyr::filter(REGION == "STTSTJ"),
       USVI_2019_inverts_ESAcorals %>% dplyr::filter(REGION == "STTSTJ"),
       USVI_2021_inverts_ESAcorals %>% dplyr::filter(REGION == "STTSTJ"),
       USVI_2023_inverts_ESAcorals %>% dplyr::filter(REGION == "STTSTJ"),
       USVI_2025_inverts_ESAcorals %>% dplyr::filter(REGION == "STTSTJ")
+    )
+
+    dat_1stage <- dplyr::bind_rows(datasets) %>%
+      dplyr::mutate(DIADEMA_NUM = as.numeric(DIADEMA_NUM))
+  }
+
+  #### Clean up   St. Croix ####
+  if(region == "STX"){
+    datasets <- list(
+      USVI_2015_inverts_ESAcorals %>% dplyr::filter(DIADEMA_NUM != "N/A", STRAT != "BDRK_DEEP", REGION == "STX"),
+      USVI_2017_inverts_ESAcorals %>% dplyr::filter(REGION == "STX"),
+      USVI_2019_inverts_ESAcorals %>% dplyr::filter(REGION == "STX"),
+      USVI_2021_inverts_ESAcorals %>% dplyr::filter(REGION == "STX"),
+      USVI_2023_inverts_ESAcorals %>% dplyr::filter(REGION == "STX"),
+      USVI_2025_inverts_ESAcorals %>% dplyr::filter(REGION == "STX")
+    )
     )
 
     dat_1stage <- dplyr::bind_rows(datasets) %>%
@@ -165,6 +181,14 @@ NCRMP_calculate_invert_density <- function(region, project = "NULL") {
       PRICO_2025_inverts_ESAcorals
     )
 
+    datasets <- list(PRICO_2014_inverts_ESAcorals,
+                     PRICO_2016_inverts_ESAcorals %>% dplyr::mutate(YEAR = 2016),
+                     PRICO_2019_inverts_ESAcorals,
+                     PRICO_2021_inverts_ESAcorals,
+                     PRICO_2023_inverts_ESAcorals,
+                     PRICO_2025_inverts_ESAcorals)
+
+    #Combine data
     dat_1stage <- dplyr::bind_rows(datasets) %>%
       dplyr::mutate(ANALYSIS_STRATUM = STRAT)
   }
@@ -172,15 +196,13 @@ NCRMP_calculate_invert_density <- function(region, project = "NULL") {
   #### Clean up FGB ####
   if(region == "FGB"){
 
+    #helper function for cleaning up FGB data
     mutate_FGB <- function(data){
-      data %>%
-        dplyr::mutate(
-          SURVEY = "NCRMP",
-          ANALYSIS_STRATUM = "FGBNMS",
-          STRAT = "FGBNMS",
-          REGION = "FGB",
-          MAPGRID_NR = as.factor(MAPGRID_NR)
-        )
+      data %>% dplyr::mutate(SURVEY = "NCRMP",
+                            ANALYSIS_STRATUM = "FGBNMS",
+                            STRAT = "FGBNMS",
+                            REGION = "FGB",
+                            MAPGRID_NR = as.factor(MAPGRID_NR))
     }
 
     datasets <- list(

@@ -306,3 +306,125 @@ NCRMP_DRM_calculate_dis_ble_prevalence_species_domain <-
 
     return(output)
   }
+
+
+  ####get datasets for each region and project ####
+  dat <- switch(region,
+                "FLK" = switch(project,
+                               "NCRMP" = NCRMP_FLK_2014_24_dis_ble_prev_species,
+                               "MIR" = MIR_2022_dis_ble_prev_species_DUMMY,
+                               "NCRMP_DRM" = NCRMP_DRM_FLK_2014_24_dis_ble_prev_species,
+                               stop("Unknown project for FLK")),
+                "Tortugas" = switch(project,
+                                    "NCRMP" = NCRMP_Tort_2014_24_dis_ble_prev_species,
+                                    "NCRMP_DRM" = NCRMP_DRM_Tort_2014_24_dis_ble_prev_species,
+                                    stop("Unknown project for Tortugas")),
+                "SEFCRI" = switch(project,
+                                  "NCRMP_DRM" = NCRMP_DRM_SEFCRI_2014_24_dis_ble_prev_species,
+                                  "NCRMP" = NCRMP_SEFCRI_2014_24_dis_ble_prev_species,
+                                  stop("Unknown project for SEFCRI")),
+                "PRICO" = NCRMP_PRICO_2014_23_dis_ble_prev_species,
+                "STTSTJ" = NCRMP_STTSTJ_2013_23_dis_ble_prev_species,
+                "STX" = NCRMP_STX_2015_23_dis_ble_prev_species,
+                "FGB" = NCRMP_FGBNMS_2013_24_dis_ble_prev_species,
+                stop("Unknown region")
+  )
+
+  dat <- species_recode(dat) %>%
+    dplyr::mutate(SPECIES_NAME = SPECIES_CD)
+
+  ntot <- load_NTOT_species(region = region, inputdata = dat, project = project)
+
+  filter_corals <- function(data){
+    exclude <- c("ORB SPE.", "AGA SPE.", "MYC SPE.", "SCO SPE.", "MAD SPE.", "SID SPE.",
+                 "SOL SPE.", "PSE SPE.", "OTH CORA", "POR SPE.", "SCL SPE.", "OCU SPE.", "ISO SPE.")
+    data <- data %>% dplyr::filter(!SPECIES_CD %in% exclude)
+  }
+
+  dat_ble_wide <- dat %>%
+    dplyr::select(-Total_ble, -Total_dis, -Total_col, -DIS_PREV) %>%
+    filter_corals()
+
+  dat_dis_wide <- dat %>%
+    dplyr::select(-Total_ble, -Total_dis, -Total_col, -BLE_PREV) %>%
+    filter_corals()
+
+  FL <- c("SEFCRI", "FLK", "Tortugas")
+
+  help_summarize <- function(data){
+    data %>%
+      dplyr::summarise(
+        avDprev = mean(DIS_PREV, na.rm = TRUE),
+        avBprev = mean(BLE_PREV, na.rm = TRUE),
+        svarD = var(DIS_PREV, na.rm = TRUE),
+        svarB = var(BLE_PREV, na.rm = TRUE),
+        n_sites = length(PRIMARY_SAMPLE_UNIT),
+        .groups = "keep"
+      ) %>%
+      dplyr::mutate(svarD = dplyr::case_when(svarD == 0 ~ 0.00000001, TRUE ~ svarD),
+                    stdD = sqrt(svarD),
+                    svarB = dplyr::case_when(svarB == 0 ~ 0.00000001, TRUE ~ svarB),
+                    stdB = sqrt(svarB))
+  }
+
+  if(region %in% FL) {
+    dat1 <- dplyr::left_join(dat_dis_wide, dat_ble_wide) %>%
+      dplyr::mutate(ANALYSIS_STRATUM = paste(STRAT, "/ PROT =", PROT, sep = " ")) %>%
+      dplyr::group_by(YEAR, ANALYSIS_STRATUM, SPECIES_CD) %>%
+      help_summarize()
+  } else {
+    dat1 <- dplyr::left_join(dat_dis_wide, dat_ble_wide) %>%
+      dplyr::mutate(ANALYSIS_STRATUM = STRAT) %>%
+      dplyr::group_by(YEAR, ANALYSIS_STRATUM, STRAT, SPECIES_CD) %>%
+      help_summarize()
+  }
+
+  dat2 <- dplyr::left_join(dat1, ntot) %>%
+    dplyr::mutate(whavDprev = wh * avDprev,
+                  whavBprev = wh * avBprev,
+                  whsvarD = wh^2 * svarD,
+                  whsvarB = wh^2 * svarB,
+                  whstdD = wh * stdD,
+                  whstdB = wh * stdB,
+                  n_sites = tidyr::replace_na(n_sites, 0)) %>%
+    dplyr::ungroup()
+
+  ntot_check <- dat2 %>%
+    dplyr::group_by(YEAR, SPECIES_CD) %>%
+    dplyr::summarize(wh_total = sum(wh))
+
+  ncrmp_frrp_sppcodes2 <- ncrmp_frrp_sppcodes %>% dplyr::filter(FRRP_name != "Undaria spp")
+
+  DomainEst <- dat2 %>%
+    dplyr::group_by(REGION, YEAR, SPECIES_CD) %>%
+    dplyr::summarise(avDisPrev = sum(whavDprev, na.rm = TRUE),
+                     avBlePrev = sum(whavBprev, na.rm = TRUE),
+                     VarD = sum(whsvarD, na.rm = TRUE),
+                     VarB = sum(whsvarB, na.rm = TRUE),
+                     SE_D = sqrt(VarD),
+                     SE_B = sqrt(VarB),
+                     n_sites = sum(n_sites),
+                     n_strat = length(unique(ANALYSIS_STRATUM)),
+                     ngrtot = sum(NTOT),
+                     .groups = "keep") %>%
+    dplyr::ungroup() %>%
+    dplyr::left_join(ncrmp_frrp_sppcodes2 %>% dplyr::select(fl_ncrmp_code, species_name),
+                     by = c("SPECIES_CD" = "fl_ncrmp_code")) %>%
+    dplyr::filter(!is.na(SPECIES_CD))
+
+  DomainEst_bl <- DomainEst %>%
+    dplyr::select(REGION, YEAR, species_name, avBlePrev, SE_B) %>%
+    dplyr::filter(!is.na(species_name))
+
+  DomainEst_dis <- DomainEst %>%
+    dplyr::select(REGION, YEAR, species_name, avDisPrev, SE_D) %>%
+    dplyr::filter(!is.na(species_name))
+
+  output <- list(
+    "DomainEst_bl" = DomainEst_bl,
+    "DomainEst_dis" = DomainEst_dis,
+    "ntot_check" = ntot_check
+  )
+
+  return(output)
+}
